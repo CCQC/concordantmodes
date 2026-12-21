@@ -67,7 +67,11 @@ export NSLOTS=${{NSLOTS:-{nslots}}}
 
 def run_command(options, level, prog_name):
     """The command that runs one calculation for this level."""
-    custom = getattr(options, "run_command_" + level.lower())
+    if level.upper() in ("A1", "A2", "A3"):
+        buff_level = "A"
+    else:
+        buff_level = level
+    custom = getattr(options, "run_command_" + buff_level.lower())
     if custom:
         return custom
     return DEFAULT_RUN_COMMANDS[programs.program_name(prog_name)]

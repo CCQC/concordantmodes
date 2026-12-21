@@ -69,6 +69,22 @@ def _str_list(v):
     return "must be a list of strings"
 
 
+def _pair_list(v):
+    """CMA-1 od_pairs: [[i, j], ...] with two different mode numbers >= 1."""
+    ok = isinstance(v, (list, tuple)) and all(
+        isinstance(p, (list, tuple))
+        and len(p) == 2
+        and all(isinstance(x, int) and not isinstance(x, bool) and x >= 1 for x in p)
+        and p[0] != p[1]
+        for p in v
+    )
+    return (
+        None
+        if ok
+        else "must be a list of [i, j] pairs of two different mode numbers >= 1"
+    )
+
+
 B, I, F, S = (bool,), (int,), (int, float), (str,)
 
 G_INPUT = "Input and geometry"
@@ -122,12 +138,14 @@ _SPECS = [
     OptionSpec("disp_a", 0.01, G_DISP, "Displacement size for level A (normal-coordinate units).", types=F, check=_positive),
     OptionSpec("disp_b", 0.01, G_DISP, "Displacement size for level B (internal-coordinate units).", types=F, check=_positive),
     OptionSpec("disp_c", 0.01, G_DISP, "Displacement size for level C.", types=F, check=_positive),
-    OptionSpec("off_diag", 0, G_DISP, "Off-diagonal level-A force constants: 0 = diagonal only (CMA-0); 2 = CMA-2 couplings chosen by xi_tol (experimental).", types=I),
+    OptionSpec("off_diag", 0, G_DISP, "Off-diagonal level-A force constants: 0 = diagonal only (CMA-0); 1 = CMA-1 couplings listed in od_pairs; 2 = CMA-2 couplings chosen by xi_tol (experimental); 3 = CMA-3 couplings chosen by Omega_tol (experimental).", types=I),
+    OptionSpec("od_pairs", [], G_DISP, "CMA-1 (off_diag = 1): level-A off-diagonal force constants to compute, as pairs of level-B normal-mode numbers (1-based, numbered from the lowest level-B frequency), e.g. [[3, 7], [4, 5]].", check=_pair_list),
     OptionSpec("xi_tol", 0.02, G_DISP, "CMA-2: couple modes i,j when |F_ij|/sqrt(|F_ii F_jj|) exceeds this.", types=F, check=_non_negative),
-    OptionSpec("de_novo_C", False, G_DISP, "CMA-2: compute level C from new calculations instead of reusing level-B outputs.", types=B),
+    OptionSpec("Omega_tol", 10.0, G_DISP, "CMA-3: couple modes i,j when Omega exceeds this.", types=F, check=_non_negative),
+    OptionSpec("de_novo_C", False, G_DISP, "CMA-2 or -3: compute level C from new calculations instead of reusing level-B outputs.", types=B),
     OptionSpec("other_F_matrix", "", G_DISP, "Essentially the level C matrix for the benchmarker, to be improved.", types=S),
     OptionSpec("reduced_disp", False, G_DISP, "Adapt the level-A step sizes to each mode's curvature using the level-B force constants (see reduced_disp_size).", types=B),
-    OptionSpec("reduced_disp_size", 0.0025, G_DISP, "Scale s in the reduced_disp step size Delta_i = s / |F_ii|^(1/4).", types=F, check=_positive),
+    OptionSpec("reduced_disp_size", 0.05, G_DISP, "Scale s in the reduced_disp step size Delta_i = s / |F_ii|^(1/4).", types=F, check=_positive),
     OptionSpec("scaled_disp", False, G_DISP, "Divide each level-B displacement by the largest component of its projection vector, so the most-displaced primitive coordinate moves by disp_b.", types=B),
     OptionSpec("tight_disp", False, G_DISP, "Converge the internal-to-Cartesian back-transformation more tightly.", types=B),
     OptionSpec("transf_max_it", 50, G_DISP, "Maximum iterations of the internal-to-Cartesian back-transformation.", types=I, check=_positive),

@@ -260,7 +260,7 @@ def test_manual_workflow_matches_reference(water_run):
 # cma = ConcordantModes(Options(coords="Delocalized", log_file=""))
 # assert cma.run() == "finished"
 # text = caplog.text
-# final = text[text.index("Final (CMA) harmonic frequencies") :]
+# final = text[text.index("CMA-0 harmonic frequencies") :]
 # freqs = [
 # float(x) for x in re.findall(r"frequency #\s*\d+:\s+(-?\d+\.\d+)", final)[:3]
 # ]
@@ -287,7 +287,7 @@ def test_final_frequencies(water_run, caplog):
         cma_logger.removeHandler(caplog.handler)
 
     text = caplog.text
-    final = text[text.index("Final (CMA) harmonic frequencies") :]
+    final = text[text.index("CMA-0 harmonic frequencies") :]
     freqs = [
         float(x) for x in re.findall(r"frequency #\s*\d+:\s+(-?\d+\.\d+)", final)[:3]
     ]

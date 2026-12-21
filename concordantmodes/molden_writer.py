@@ -34,6 +34,10 @@ class MoldenWriter:
     freq : ndarray
         Harmonic vibrational frequencies in cm⁻¹.
 
+    file_name : str, optional
+        Name of the file to write (default ``"MOLDEN"``; CMA-1/2/3 runs
+        also write ``MOLDEN_CMA1``, ``MOLDEN_CMA2`` or ``MOLDEN_CMA3``).
+
     Attributes
     ----------
     zmat : Zmat
@@ -79,10 +83,12 @@ class MoldenWriter:
         zmat,
         disps,
         freq,
+        file_name="MOLDEN",
     ):
         self.zmat = zmat
         self.disps = disps
         self.freq = freq
+        self.file_name = file_name
 
     def run(self):
         """
@@ -90,8 +96,8 @@ class MoldenWriter:
 
         Constructs the Molden sections describing the molecular geometry,
         harmonic frequencies, reference coordinates, and normal-mode
-        displacement vectors, then writes the assembled output to a file
-        named ``MOLDEN``.
+        displacement vectors, then writes the assembled output to the file
+        ``file_name`` (``MOLDEN`` by default).
 
         Returns
         -------
@@ -157,6 +163,6 @@ class MoldenWriter:
         }
         molden_template = molden_template.format(**inout)
 
-        with open("MOLDEN", "w+") as file:
+        with open(self.file_name, "w+") as file:
             file.write(molden_template)
         pass

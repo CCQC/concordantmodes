@@ -109,6 +109,8 @@ class TransfDisp:
         Coordinate system used for displacement generation.
     deriv_level : int
         Derivative order being generated.
+    elm_amu : float
+        Ratio of electron mass to atomic mass unit. Used for reduced normal coordinates.
 
     Notes
     -----
@@ -166,7 +168,8 @@ class TransfDisp:
         self.deriv_level = deriv_level
         self.coord_type = coord_type
         self.cma_level = cma_level
-        if cma_level.upper() == "A":
+        self.elm_amu = 5.485799090441e-4
+        if cma_level.upper() in ("A", "A1", "A2", "A3"):
             self.disp = self.options.disp_a
         elif cma_level.upper() == "B":
             self.disp = self.options.disp_b
@@ -202,8 +205,8 @@ class TransfDisp:
 
             row /= LA.norm(row)
 
-            thresh = np.max(np.abs(row)) * proj_tol
-            row[np.abs(row) < thresh] = 0.0
+            # thresh = np.max(np.abs(row)) * proj_tol
+            # row[np.abs(row) < thresh] = 0.0
 
             eig_inv[i] = row
 
@@ -278,7 +281,11 @@ class TransfDisp:
             scale = self.options.reduced_disp_size
 
             self.disp = np.array(
-                [scale / abs(fc[i, i]) ** 0.25 for i in range(len(self.disp))]
+                [
+                    scale / abs(fc[i, i] / self.elm_amu) ** 0.25
+                    for i in range(len(self.disp))
+                ]
+                # [scale / abs(fc[i, i]) ** 0.25 for i in range(len(self.disp))]
             )
 
         #

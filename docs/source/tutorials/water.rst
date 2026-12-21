@@ -71,11 +71,11 @@ needed at level A: :math:`1 + 2\cdot 3 = 7` CCSD(T)/cc-pVTZ energies instead of
    $ cma run
    Level A: all 7 calculations finished.
 
-   Final (CMA) harmonic frequencies (cm^-1):
+   CMA-0 harmonic frequencies (cm^-1):
    frequency #  1:  ...
    ...
-   Frequency shift from level B to CMA (cm^-1):
-     mode      level B        CMA      shift
+   Frequency shift from level B to CMA-0 (cm^-1):
+     mode      level B      CMA-0      shift
    ...
 
 The final Cartesian force constants are in ``force_constants/fc_cart_a.dat``

@@ -4,6 +4,7 @@ import sys
 import shutil
 import subprocess
 import time
+from pathlib import Path
 import numpy as np
 import copy
 from numpy import linalg as LA
@@ -19,6 +20,7 @@ from concordantmodes.g_matrix import GMatrix
 from concordantmodes.g_read import GrRead
 from concordantmodes.int2cart import Int2Cart
 from concordantmodes.molden_writer import MoldenWriter
+from concordantmodes.off_diag import OffDiagonal
 from concordantmodes.reap import Reap
 from concordantmodes.rmsd import RMSD
 from concordantmodes.s_vectors import SVectors
@@ -180,12 +182,12 @@ class ConcordantModes:
                 "geom_check is set: the zmat file was read (details above). Remove "
                 "geom_check to run the calculation."
             )
-        if self.options.off_diag == 2:
-            raise CMAError(
-                "CMA-2 (off_diag = 2) is not finished in this version: the level-C "
-                "block in cma.py uses variables that are never defined (eigs_b, "
-                "algo, b_disp). Use off_diag = 0."
-            )
+        # if self.options.off_diag == 2:
+        # raise CMAError(
+        # "CMA-2 (off_diag = 2) is not finished in this version: the level-C "
+        # "block in cma.py uses variables that are never defined (eigs_b, "
+        # "algo, b_disp). Use off_diag = 0."
+        # )
 
         # Do we want to use molsym_symmetry or "manual" symmetry via sym_sort?
         self.symm_obj = Symmetry(self.zmat_obj, self.options, self.proj)
@@ -244,15 +246,16 @@ class ConcordantModes:
         ted_b = b_GF.ted.TED
         # more sym_sort stuff
         if len(self.sym_sort):
-            self.irreps_b, flat_sym_freqs = self.symm_obj.mode_symmetry_sort(
+            self.irreps_b, sym_freqs, flat_sym_freqs = self.symm_obj.mode_symmetry_sort(
                 ted_b, self.sym_sort, b_GF.freq
             )
             self.ref_b = np.array(flat_sym_freqs)
             #### this block could probably be moved inside the symmetry.py module?
-            flat_sym_modes_b = [x for xs in self.irreps_b for x in xs]
+            # flat_sym_modes_b = [x for xs in self.irreps_b for x in xs]
+            flat_sym_modes_b = list(self.symm_obj.recursive_flatten(self.irreps_b))
             debug_print(logger, flat_sym_modes_b)
-            del_list = []
-            flat_sym_modes_b = np.delete(np.array(flat_sym_modes_b), del_list)
+            # del_list = []
+            # flat_sym_modes_b = np.delete(np.array(flat_sym_modes_b), del_list)
             ted_b = ted_b.T
             ted_b = ted_b[flat_sym_modes_b]
             ted_b = ted_b.T
@@ -296,58 +299,58 @@ class ConcordantModes:
 
         # Insert statement here for CMA-2, if relevant, to compute level C hessian
         # This code is incomplete ***.
-        if self.options.off_diag == 2:
-            # self.extra_indices = []
-            if self.options.de_novo_C:
-                pass
-            else:
-                debug_print(
-                    logger,
-                    "No extra computations, running back through level B single points",
-                )
-                os.chdir("DispsB")
-                reap_obj_c = Reap(
-                    self.options,
-                    len(eigs_b),
-                    algo.indices,
-                    self.symm_obj,
-                    "C",
-                    deriv_level=self.options.deriv_level_b,
-                )
-                reap_obj_c.run()
-                FC_c = ForceConstant(
-                    b_disp,
-                    reap_obj_c.p_en_array,
-                    reap_obj_c.m_en_array,
-                    reap_obj_c.ref_en,
-                    self.options,
-                    algo.indices,
-                    deriv_level=self.options.deriv_level_b,
-                    coord_type=coord_type,
-                    cma_level=cma_level,
-                )
-                FC_c.run()
-                np.set_printoptions(precision=4, linewidth=240)
-                fc_c = FC_c.FC
-                fc_c = np.dot(np.dot(b_GF.L.T, fc_c), b_GF.L)
-                fc_c[np.abs(fc_c) < self.options.tol] = 0
-                xi = copy.deepcopy(fc_c) * 0.0
-                debug_print(logger, "xi values:")
-                for i in range(len(xi)):
-                    for j in range(i + 1):
-                        if i != j:
-                            debug_print(logger, i, j)
-                            buff = np.abs(fc_c[i, j])
-                            xi[i, j] = buff / np.sqrt(
-                                np.abs(fc_c[i, i]) * np.abs(fc_c[j, j])
-                            )
-                            debug_print(logger, i, j)
-                            debug_print(logger, xi[i, j])
-                            if xi[i, j] > self.options.xi_tol:
-                                self.extra_indices.append([j, i])
-                debug_print(logger, "CMA-2 extra off-diag indices:")
-                debug_print(logger, len(self.extra_indices))
-                debug_print(logger, self.extra_indices)
+        # if self.options.off_diag == 2:
+        # # self.extra_indices = []
+        # if self.options.de_novo_C:
+        # pass
+        # else:
+        # debug_print(
+        # logger,
+        # "No extra computations, running back through level B single points",
+        # )
+        # os.chdir("DispsB")
+        # reap_obj_c = Reap(
+        # self.options,
+        # len(eigs_b),
+        # algo.indices,
+        # self.symm_obj,
+        # "C",
+        # deriv_level=self.options.deriv_level_b,
+        # )
+        # reap_obj_c.run()
+        # FC_c = ForceConstant(
+        # b_disp,
+        # reap_obj_c.p_en_array,
+        # reap_obj_c.m_en_array,
+        # reap_obj_c.ref_en,
+        # self.options,
+        # algo.indices,
+        # deriv_level=self.options.deriv_level_b,
+        # coord_type=coord_type,
+        # cma_level=cma_level,
+        # )
+        # FC_c.run()
+        # np.set_printoptions(precision=4, linewidth=240)
+        # fc_c = FC_c.FC
+        # fc_c = np.dot(np.dot(b_GF.L.T, fc_c), b_GF.L)
+        # fc_c[np.abs(fc_c) < self.options.tol] = 0
+        # xi = copy.deepcopy(fc_c) * 0.0
+        # debug_print(logger, "xi values:")
+        # for i in range(len(xi)):
+        # for j in range(i + 1):
+        # if i != j:
+        # debug_print(logger, i, j)
+        # buff = np.abs(fc_c[i, j])
+        # xi[i, j] = buff / np.sqrt(
+        # np.abs(fc_c[i, i]) * np.abs(fc_c[j, j])
+        # )
+        # debug_print(logger, i, j)
+        # debug_print(logger, xi[i, j])
+        # if xi[i, j] > self.options.xi_tol:
+        # self.extra_indices.append([j, i])
+        # debug_print(logger, "CMA-2 extra off-diag indices:")
+        # debug_print(logger, len(self.extra_indices))
+        # debug_print(logger, self.extra_indices)
         # elif self.options.off_diag == '1':
         # self.extra_indices = self.od_inds
 
@@ -399,8 +402,9 @@ class ConcordantModes:
         debug_print(logger, "Diag F")
         debug_print(logger, self.F_a)
 
-        # Final GF Matrix run
-        info_print(logger, "\nFinal (CMA) harmonic frequencies (cm^-1):")
+        # CMA-0 GF Matrix run (the final one unless off_diag is 1, 2 or 3)
+        off_diag_run = self.options.off_diag in (1, 2, 3)
+        info_print(logger, "\nCMA-0 harmonic frequencies (cm^-1):")
         a_GF = GFMethod(
             self.G,
             self.F_a,
@@ -411,73 +415,163 @@ class ConcordantModes:
         )
         a_GF.run()
 
-        # This code below is a table of the TED for the final
-        # frequencies in the basis of the initial internal coordinates.
-        info_print(
-            logger,
-            "\nFinal total energy distribution (TED, % per internal coordinate):",
-        )
-        self.TED_obj.run(
-            np.dot(b_GF.L, a_GF.L), a_GF.freq, self.symm_obj.symtext, show=True
-        )
-
-        # This code prints out the frequencies in order of energy as well
-        # as the ZPVE in several different units.
-        info_print(
-            logger,
-            "Final Harmonic ZPVE in: "
-            + "{:6.2f}".format(np.sum(a_GF.freq) / 2)
-            + " (cm^-1) "
-            + "{:6.2f}".format(0.5 * np.sum(a_GF.freq) / 349.7550881133)
-            + " (kcal mol^-1) "
-            + "{:6.2f}".format(0.5 * np.sum(a_GF.freq) / 219474.6313708)
-            + " (hartrees) ",
-        )
-
-        shift = a_GF.freq - b_GF.freq
-        info_print(logger, "\nFrequency shift from level B to CMA (cm^-1):")
-        info_print(logger, "  mode      level B        CMA      shift")
-        for i, (fb, fa) in enumerate(zip(b_GF.freq, a_GF.freq)):
+        # Level whose force constants are the final result: A for CMA-0,
+        # A1/A2/A3 for CMA-1/2/3 (F_fin and grad_fin in the level-B
+        # normal-mode basis, like self.F_a).
+        final_level, F_fin, grad_fin = "A", self.F_a, self.grad_a
+        if off_diag_run:
+            final_level = self._off_diagonal(rootdir, coord_type, b_GF, a_GF, fc)
+            F_fin, grad_fin = self.F_a_p, self.grad_a_p
             info_print(
                 logger,
-                "  {:4d} {:12.2f} {:10.2f} {:10.2f}".format(i + 1, fb, fa, fa - fb),
+                "\nCMA-{} harmonic frequencies (cm^-1):".format(self.options.off_diag),
             )
-        info_print(
-            logger,
-            "  RMS shift {:.2f}, largest |shift| {:.2f}".format(
-                np.sqrt(np.mean(shift**2)), np.max(np.abs(shift))
-            ),
-        )
+            a_GF_post = GFMethod(
+                self.G,
+                F_fin,
+                self.zmat_obj,
+                self.TED_obj,
+                self.options,
+                self.symm_obj.symtext,
+            )
+            a_GF_post.run()
 
-        # Write a molden file
+        # if self.options.off_diag == 2 or self.options.off_diag == 3:
+        # # Level C. With de_novo_C the level-C calculations are run in DispsC;
+        # # otherwise the finished DispsB outputs are read again with the
+        # # level-C regexes (energy_regex_c / method_c), so nothing new is run.
+        # reuse_b = not self.options.de_novo_C
+        # if reuse_b:
+        # debug_print(
+        # logger,
+        # "No extra computations, reading level C from the DispsB outputs",
+        # )
+        # cma_level = "C"
+        # # compute_hessian switches cart_fc_b on for a Cartesian level C;
+        # # level A was run with it off (see above), so put it back after.
+        # cart_fc_b_a = self.options.cart_fc_b
+        # self.F_c, self.grad_c = self.compute_hessian(
+        # cma_level,
+        # self.options.deriv_level_b if reuse_b else self.options.deriv_level_c,
+        # coord_type,
+        # self.zmat_obj,
+        # self.options,
+        # rootdir,
+        # self.zmat_obj.cartesians_b,
+        # proj=self.s_vec.proj,
+        # off_diag=self.options.off_diag,
+        # prog=self.options.program_b if reuse_b else self.options.program_c,
+        # reuse_from="B" if reuse_b else None,
+        # # Should I use normal mode basis for level C?
+        # # eigs=b_GF.L,
+        # # fc=fc,
+        # )
+        # self.options.cart_fc_b = cart_fc_b_a
+        # self.F_c = np.dot(np.dot(b_GF.L.T, self.F_c), b_GF.L)
+        # self.F_c[np.abs(self.F_c) < self.options.tol] = 0
+        # xi = copy.deepcopy(self.F_c) * 0.0
+        # if self.options.off_diag == 3:
+        # Omega = copy.deepcopy(self.F_c) * 0.0
+        # debug_print(logger, "xi values:")
+        # for i in range(len(xi)):
+        # for j in range(i + 1):
+        # if i != j:
+        # debug_print(logger, i, j)
+        # buff = np.abs(self.F_c[i, j])
+        # xi[i, j] = buff / np.sqrt(
+        # np.abs(self.F_c[i, i]) * np.abs(self.F_c[j, j])
+        # )
+        # debug_print(logger, i, j)
+        # debug_print(logger, xi[i, j])
+        # if xi[i, j] > self.options.xi_tol and self.options.off_diag == 2:
+        # self.extra_indices.append([j, i])
+        # if self.options.off_diag == 3:
+        # Omega[i,j] = self.compute_Omega(xi[i, j],a_GF.freq[i],a_GF.freq[j])
+        # if Omega[i, j] > self.options.Omega_tol:
+        # self.extra_indices.append([j, i])
+        # debug_print(logger, "CMA-2 or -3 extra off-diag indices:")
+        # debug_print(logger, len(self.extra_indices))
+        # debug_print(logger, self.extra_indices)
+
+        # cma_level = "A" + str(self.options.off_diag)
+        # self.F_a_p, self.grad_a_p = self.compute_hessian(
+        # cma_level,
+        # self.options.deriv_level_a,
+        # "internal",
+        # self.zmat_obj,
+        # self.options,
+        # rootdir,
+        # self.zmat_obj.cartesians_a,
+        # proj=self.s_vec.proj,
+        # off_diag=self.options.off_diag,
+        # prog=self.options.program_a,
+        # eigs=b_GF.L,
+        # fc=fc,
+        # )
+
+        # TED, ZPVE and frequency shift for CMA-0 (relative to level B), then
+        # the same for CMA-1/2/3 (relative to CMA-0).
+        self._print_cma_results(b_GF, a_GF, "CMA-0", "level B", b_GF.freq)
+        if off_diag_run:
+            self._print_cma_results(
+                b_GF,
+                a_GF_post,
+                "CMA-{}".format(self.options.off_diag),
+                "CMA-0",
+                a_GF.freq,
+            )
+
+        # Write the molden files: MOLDEN for CMA-0, MOLDEN_CMA<n> for CMA-1/2/3.
+        molden_files = []
         if self.options.write_molden:
             molden = MoldenWriter(self.zmat_obj, self.disp, a_GF.freq)
             molden.run()
+            molden_files.append(molden.file_name)
+            if off_diag_run:
+                molden = MoldenWriter(
+                    self.zmat_obj,
+                    self.disp,
+                    a_GF_post.freq,
+                    file_name="MOLDEN_CMA{}".format(self.options.off_diag),
+                )
+                molden.run()
+                molden_files.append(molden.file_name)
 
-        # This code converts the force constants back into cartesian
-        # coordinates and writes force_constants/fc_cart_a.dat (and
-        # fc_cart_a.grad with second_order), in CFOUR FCMFINAL format.
+        # This code converts the final force constants back into cartesian
+        # coordinates and writes force_constants/fc_cart_<level>.dat (and
+        # fc_cart_<level>.grad with second_order), in CFOUR FCMFINAL format:
+        # fc_cart_a.dat for CMA-0, fc_cart_a1.dat etc. for CMA-1/2/3.
 
         self.F_a = np.dot(np.dot(eig_inv.T, self.F_a), eig_inv)
-        if np.size(self.grad_a) == eig_inv.shape[0]:
-            self.gradient = np.dot(self.grad_a, eig_inv)
+        F_fin = np.dot(np.dot(eig_inv.T, F_fin), eig_inv)
+        if off_diag_run:
+            self.F_a_p = F_fin
+        int_grad_name = fc_files.fc_name(final_level, ext="grad")
+        int_fc_name = fc_files.fc_name(final_level)
+        if np.size(grad_fin) == eig_inv.shape[0]:
+            self.gradient = np.dot(grad_fin, eig_inv)
         else:
-            # fc_int_a.dat from an older version, saved without fc_int_a.grad.
+            # Force-constant file from an older version, saved without its .grad.
             self.gradient = np.zeros(eig_inv.shape[1])
             if self.options.second_order:
                 logger.warning(
-                    "second_order is set but no level-A gradient was found "
-                    "(force_constants/fc_int_a.grad); a zero gradient is used for the "
-                    "Cartesian force constants. Delete force_constants/fc_int_a.dat "
-                    "to recompute both from DispsA."
+                    "second_order is set but no level-%s gradient was found "
+                    "(force_constants/%s); a zero gradient is used for the "
+                    "Cartesian force constants. Delete force_constants/%s "
+                    "to recompute both from Disps%s.",
+                    final_level,
+                    int_grad_name,
+                    int_fc_name,
+                    final_level,
                 )
 
+        cart_fc_name = fc_files.fc_name(final_level, True)
         cart_conv = FcConv(
-            self.F_a,
+            F_fin,
             self.s_vec,
             self.zmat_obj,
             "cartesian",
-            True,
+            False,
             self.proj,
             self.options,
             out_dir=os.path.join(rootdir, fc_files.FC_DIR),
@@ -487,17 +581,80 @@ class ConcordantModes:
             self.grad_cart = cart_conv.grad
         else:
             cart_conv.run()
+        # Written here rather than by FcConv.run(), whose file name is always
+        # fc_cart_a.dat; the .grad name follows the .dat name.
+        cart_conv.print_const(
+            fc_name=cart_fc_name,
+            grad=self.grad_cart if self.options.second_order else np.array([]),
+        )
 
         self.F_cart = cart_conv.F
 
         t2 = time.time()
         info_print(
             logger,
-            "\nFinished in {:.1f} s. Cartesian force constants: force_constants/fc_cart_a.dat; "
+            "\nFinished in {:.1f} s. Cartesian force constants: force_constants/{}; "
             "{}full log: {}".format(
                 t2 - t1,
-                "normal modes: MOLDEN; " if self.options.write_molden else "",
+                cart_fc_name,
+                (
+                    "normal modes: {}; ".format(", ".join(molden_files))
+                    if molden_files
+                    else ""
+                ),
                 self.options.log_file or "(disabled)",
+            ),
+        )
+
+    def _print_cma_results(self, b_GF, gf, label, ref_label, ref_freq):
+        """Print the TED, ZPVE and the frequency shift from ``ref_freq`` (the
+        ``ref_label`` frequencies) for the CMA level ``label`` whose GF run
+        is ``gf``. Both GF runs share G and the symmetry blocking, so the
+        modes line up by index."""
+        # This code below is a table of the TED for the
+        # frequencies in the basis of the initial internal coordinates.
+        info_print(
+            logger,
+            "\n{} total energy distribution (TED, % per internal coordinate):".format(
+                label
+            ),
+        )
+        self.TED_obj.run(
+            np.dot(b_GF.L, gf.L), gf.freq, self.symm_obj.symtext, show=True
+        )
+
+        # This code prints out the frequencies in order of energy as well
+        # as the ZPVE in several different units.
+        info_print(
+            logger,
+            label
+            + " Harmonic ZPVE in: "
+            + "{:6.2f}".format(np.sum(gf.freq) / 2)
+            + " (cm^-1) "
+            + "{:6.2f}".format(0.5 * np.sum(gf.freq) / 349.7550881133)
+            + " (kcal mol^-1) "
+            + "{:6.2f}".format(0.5 * np.sum(gf.freq) / 219474.6313708)
+            + " (hartrees) ",
+        )
+
+        shift = gf.freq - ref_freq
+        info_print(
+            logger,
+            "\nFrequency shift from {} to {} (cm^-1):".format(ref_label, label),
+        )
+        info_print(
+            logger,
+            "  mode {:>12s} {:>10s} {:>10s}".format(ref_label, label, "shift"),
+        )
+        for i, (fr, fc) in enumerate(zip(ref_freq, gf.freq)):
+            info_print(
+                logger,
+                "  {:4d} {:12.2f} {:10.2f} {:10.2f}".format(i + 1, fr, fc, fc - fr),
+            )
+        info_print(
+            logger,
+            "  RMS shift {:.2f}, largest |shift| {:.2f}".format(
+                np.sqrt(np.mean(shift**2)), np.max(np.abs(shift))
             ),
         )
 
@@ -551,7 +708,9 @@ class ConcordantModes:
         debug_print(logger, len(algo.indices))
         debug_print(logger, algo.indices)
 
-        if cma_level == "A" and len(self.extra_indices):
+        level_logic = cma_level in ("A", "A1", "A2", "A3")
+
+        if level_logic and len(self.extra_indices):
             algo.indices += self.extra_indices
         self.disp = TransfDisp(
             self.s_vec,
@@ -583,10 +742,22 @@ class ConcordantModes:
         prog=None,
         eigs=None,
         fc=np.array([]),
+        reuse_from=None,
     ):
+        """Compute the Hessian of one CMA level.
+
+        ``reuse_from`` (e.g. "B") reads this level's energies from the
+        finished ``Disps<reuse_from>`` outputs, with this level's regexes,
+        instead of running new calculations. The displacements are then built
+        exactly as for ``reuse_from`` (projection, step sizes, indices,
+        template), while the force-constant file and the regexes follow
+        ``cma_level``. Nothing is submitted in that case.
+        """
+        # Level whose displacements (and Disps directory) are used.
+        disp_level = (reuse_from or cma_level).upper()
         self.s_vec = SVectors(zmat, options)
         b_proj = False
-        if cma_level == "B" and not options.man_proj:
+        if disp_level == "B" and not options.man_proj:
             b_proj = True
         self.s_vec.run(
             ref_carts,
@@ -631,7 +802,7 @@ class ConcordantModes:
             if not is_cart and grad_path:
                 # Gradient in the same coordinates as the force constants.
                 grad = fc_files.read_vector(grad_path)
-            if self.options.cart_fc_b:
+            if is_cart:
                 f_conv_obj = FcConv(
                     f_read_obj.fc_mat,
                     self.s_vec,
@@ -652,7 +823,7 @@ class ConcordantModes:
                 F = f_conv_obj.F
             else:
                 F = f_read_obj.fc_mat
-            if cma_level.upper() == "A" and options.write_molden:
+            if cma_level.upper() in ("A", "A1", "A2", "A3") and options.write_molden:
                 # The MOLDEN file is drawn from the level-A displacements, so
                 # rebuild them in memory (no inputs are written).
                 options.init_bool = True
@@ -670,8 +841,25 @@ class ConcordantModes:
         else:
             options.init_bool = True
 
+            if reuse_from and programs.program_name(
+                getattr(options, "program_" + cma_level.lower())
+            ) != programs.program_name(prog):
+                raise CMAError(
+                    "Level {lv} is read from the Disps{src} outputs, so program_{lv} "
+                    "must be the same program as program_{s} ({p}). Choose the level-{lv} "
+                    "method with method_{lv} or energy_regex_{lv}, or set de_novo_C = "
+                    "True to run level {lv} separately.".format(
+                        lv=cma_level.lower(),
+                        src=disp_level,
+                        s=disp_level.lower(),
+                        p=programs.program_name(prog),
+                    )
+                )
+
+            # Displacements are built as for disp_level, so that with
+            # reuse_from they reproduce that level's Disps directory.
             algo = self._build_displacements(
-                cma_level,
+                disp_level,
                 coord_type,
                 zmat,
                 options,
@@ -683,20 +871,26 @@ class ConcordantModes:
             )
 
             prog_name = programs.program_name(prog)
-            disps_name = "Disps" + cma_level.upper()
+            disps_name = "Disps" + disp_level
+
+            # A2/A3 (CMA-2/3) use the level-A template.
+            if disp_level in ("A1", "A2", "A3"):
+                level = "A"
+            else:
+                level = disp_level
 
             def make_tree(dir_name):
                 return DirectoryTree(
                     prog_name,
                     zmat,
                     self.disp.disp_cart["ref"],
-                    cma_level,
+                    disp_level,
                     self.disp.p_disp,
                     self.disp.m_disp,
                     options,
                     algo.indices,
                     self.symm_obj,
-                    "template" + cma_level.upper() + ".dat",
+                    "template" + level + ".dat",
                     dir_name,
                     deriv_level=deriv_level,
                 )
@@ -713,18 +907,46 @@ class ConcordantModes:
                 zmat=zmat,
             )
 
-            # Write inputs if needed, check what is finished, and submit or
-            # stop until the remaining calculations are done.
-            workflow.prepare_level(
-                options,
-                rootdir,
-                cma_level,
-                disps_name,
-                make_tree,
-                reap_obj,
-                prog_name,
-                prog,
-            )
+            if reuse_from:
+                # Only read: never write inputs into or submit from another
+                # level's directory. Its inputs must still match the current
+                # zmat/template/options; a level-C regex that does not match
+                # the outputs makes reap_obj.run() raise below.
+                disps_path = os.path.join(rootdir, disps_name)
+                if not os.path.isdir(disps_path):
+                    raise CMAError(
+                        "Level {lv} is read from {d}/, which does not exist (level "
+                        "{src} was probably read from a force-constant file). Restore "
+                        "{d}/ or set de_novo_C = True.".format(
+                            lv=cma_level, d=disps_name, src=disp_level
+                        )
+                    )
+                os.chdir(
+                    rootdir
+                )  # DirectoryTree paths are relative to the run directory
+                workflow._check_matches(
+                    Path(rootdir), Path(disps_path), disps_name, make_tree, prog
+                )
+                logger.info(
+                    "Level %s: reading the %s outputs with the level-%s patterns.",
+                    cma_level,
+                    disps_name,
+                    cma_level,
+                )
+            else:
+                # Write inputs if needed, check what is finished, and submit or
+                # stop until the remaining calculations are done.
+                workflow.prepare_level(
+                    options,
+                    rootdir,
+                    cma_level,
+                    disps_name,
+                    make_tree,
+                    reap_obj,
+                    prog_name,
+                    prog,
+                    seed_from="DispsA" if cma_level in ("A1", "A2", "A3") else None,
+                )
 
             os.chdir(rootdir + "/" + disps_name)
             reap_obj.run()
@@ -763,7 +985,7 @@ class ConcordantModes:
                 options,
             )
             f_conv_obj.N = len(fc.FC)
-            if options.second_order and self.options.cart_fc_b:
+            if options.second_order and is_cart:
                 f_conv_obj.print_const(
                     fc_name=fc_files.output_path(
                         rootdir, fc_files.fc_name(cma_level, True)
@@ -778,7 +1000,7 @@ class ConcordantModes:
 
                 f_conv_obj.run(grad=fc.gradient)
                 fc.FC = f_conv_obj.F
-            elif not self.options.cart_fc_b:
+            elif not is_cart:
                 f_conv_obj.print_const(
                     fc_name=fc_files.output_path(rootdir, fc_files.fc_name(cma_level))
                 )
@@ -797,3 +1019,99 @@ class ConcordantModes:
 
         F[np.abs(F) < self.options.tol] = 0
         return F, grad
+
+    def _off_diagonal(self, rootdir, coord_type, b_GF, a_GF, fc):
+        """CMA-1/2/3: choose the off-diagonal couplings, then compute level
+        A1/A2/A3 (DispsA1/A2/A3, seeded from DispsA). CMA-1 takes the couplings
+        from od_pairs and needs no level C; CMA-2/3 choose them from the
+        level-C Hessian. Returns the level name ("A1", "A2" or "A3")."""
+        method = self.options.off_diag
+
+        if method == 1:
+            od = OffDiagonal(self.options, n_modes=len(self.F_a), irreps=self.irreps_b)
+        else:
+            # CMA-3: GFMethod returns the CMA-0 frequencies in ascending order, not
+            # in level-B mode order. Match each level-B normal mode k to the CMA-0
+            # mode with more than 51 % TED on it (as in CMA_Benchmarker's Merger.py).
+            # a_GF.ted.TED is the CMA-0 TED in the level-B normal-mode basis (rows:
+            # level-B modes, columns: CMA-0 modes); copy it before compute_hessian
+            # runs again.
+            b_ind = None
+            if method == 3:
+                ted_cma0 = np.array(a_GF.ted.TED, copy=True)
+                mode_sort = [[k] for k in range(len(ted_cma0))]
+                try:
+                    cma0_modes, _, _ = self.symm_obj.mode_symmetry_sort(
+                        ted_cma0, mode_sort, a_GF.freq, percent_tol=51.0
+                    )
+                except CMAError as err:
+                    raise CMAError(
+                        "CMA-3: could not match every level-B normal mode to exactly one "
+                        "CMA-0 mode with more than 51% TED, so the Omega diagnostic "
+                        "cannot pick the CMA-0 frequency of each mode."
+                    ) from err
+                b_ind = np.asarray(cma0_modes).flatten()
+
+            reuse_b = not self.options.de_novo_C
+            cart_fc_b_a = self.options.cart_fc_b
+            self.F_c, self.grad_c = self.compute_hessian(
+                "C",
+                self.options.deriv_level_b if reuse_b else self.options.deriv_level_c,
+                coord_type,
+                self.zmat_obj,
+                self.options,
+                rootdir,
+                self.zmat_obj.cartesians_b,
+                proj=self.s_vec.proj,
+                off_diag=method,
+                prog=self.options.program_b if reuse_b else self.options.program_c,
+                reuse_from="B" if reuse_b else None,
+                # Should I use normal mode basis for level C?
+                # eigs=b_GF.L,
+                # fc=fc,
+            )
+            self.options.cart_fc_b = cart_fc_b_a
+
+            self.F_c = b_GF.L.T @ self.F_c @ b_GF.L
+            self.F_c[np.abs(self.F_c) < self.options.tol] = 0
+
+            od = OffDiagonal(
+                self.options,
+                self.F_c,
+                freqs=a_GF.freq,
+                b_ind=b_ind,
+                irreps=self.irreps_b,
+            )
+
+        # Every pair as [lo, hi] (lo < hi), no repeats, in a fixed order; this
+        # also covers any extra_indices given to ConcordantModes directly.
+        self.extra_indices = OffDiagonal.sort_pairs(self.extra_indices + od.run())
+        info_print(
+            logger,
+            "\nCMA-{}: {} off-diagonal force constant(s) between level-B modes {}".format(
+                method,
+                len(self.extra_indices),
+                ", ".join(
+                    "{}-{}".format(lo + 1, hi + 1) for lo, hi in self.extra_indices
+                ),
+            ),
+        )
+
+        level = "A" + str(method)
+        # fc must be the same as in the CMA-0 level-A call so that the shared
+        # displacements match DispsA and are reused from it.
+        self.F_a_p, self.grad_a_p = self.compute_hessian(
+            level,
+            self.options.deriv_level_a,
+            "internal",
+            self.zmat_obj,
+            self.options,
+            rootdir,
+            self.zmat_obj.cartesians_a,
+            proj=self.s_vec.proj,
+            off_diag=method,
+            prog=self.options.program_a,
+            eigs=b_GF.L,
+            fc=fc,
+        )
+        return level
