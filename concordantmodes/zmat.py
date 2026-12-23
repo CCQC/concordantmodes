@@ -1095,7 +1095,9 @@ class Zmat:
                 if len(a) and len(b) and len(c):
                     d = np.array([a[0], b[0], c[0]])
                     angle = transfdisp_inter.calc_angle(
-                        self.cartesians_b[int(a[0])-1], self.cartesians_b[int(b[0])-1], self.cartesians_b[int(c[0])-1]
+                        self.cartesians_b[int(a[0]) - 1],
+                        self.cartesians_b[int(b[0]) - 1],
+                        self.cartesians_b[int(c[0]) - 1],
                     )
                     # Same angle tolerance for linear bends as optking (~175 degrees)
                     if angle > 3.05:
@@ -1160,16 +1162,19 @@ class Zmat:
                             self.torsion_indices, tor, tor=True
                         )
                         angle_1 = transfdisp_inter.calc_angle(
-                            self.cartesians_b[int(tor[0])-1], self.cartesians_b[int(tor[1])-1], self.cartesians_b[int(tor[2])-1]
+                            self.cartesians_b[int(tor[0]) - 1],
+                            self.cartesians_b[int(tor[1]) - 1],
+                            self.cartesians_b[int(tor[2]) - 1],
                         )
                         angle_2 = transfdisp_inter.calc_angle(
-                            self.cartesians_b[int(tor[1])-1], self.cartesians_b[int(tor[2])-1], self.cartesians_b[int(tor[3])-1]
+                            self.cartesians_b[int(tor[1]) - 1],
+                            self.cartesians_b[int(tor[2]) - 1],
+                            self.cartesians_b[int(tor[3]) - 1],
                         )
                         lin_bool = angle_1 > 3.05 or angle_2 > 3.05
                         if not cont_bool and not lin_bool:
                             self.torsion_indices = np.append(self.torsion_indices, 0)
                             self.torsion_indices[-1] = np.array(tor, dtype=object)
-
 
         for i in range(len(self.buff_lin_indices)):
             for j in range(len(self.bond_indices)):
@@ -1194,11 +1199,11 @@ class Zmat:
                         )
                     else:
                         continue
-                    cont_bool = self.np_contains(
-                        self.linx_indices, linx, tor=False
-                    )
+                    cont_bool = self.np_contains(self.linx_indices, linx, tor=False)
                     angle = transfdisp_inter.calc_angle(
-                        self.cartesians_b[int(linx[0])-1], self.cartesians_b[int(linx[1])-1], self.cartesians_b[int(linx[2])-1]
+                        self.cartesians_b[int(linx[0]) - 1],
+                        self.cartesians_b[int(linx[1]) - 1],
+                        self.cartesians_b[int(linx[2]) - 1],
                     )
                     lin_bool = angle > 3.05
                     if not cont_bool and not lin_bool:
