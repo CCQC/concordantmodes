@@ -27,7 +27,14 @@ from concordantmodes.submit import Submit, numbered_dirs
 
 logger = logging.getLogger(__name__)
 
-LEVEL_NAMES = {"B": "low-level (B)", "A": "high-level (A)", "C": "level C"}
+LEVEL_NAMES = {
+    "B": "low-level (B)",
+    "A": "high-level (A)",
+    "A1": "high-level CMA-1 (A)",
+    "A2": "high-level CMA-2 (A)",
+    "A3": "high-level CMA-3 (A)",
+    "C": "level C",
+}
 
 
 def fc_file(options, level):
@@ -108,13 +115,26 @@ def preflight(options, rootdir):
 
 # ----------------------------------------------------------------------
 def prepare_level(
-    options, rootdir, level, disps_name, make_tree, reap_obj, prog_name, prog
+    options,
+    rootdir,
+    level,
+    disps_name,
+    make_tree,
+    reap_obj,
+    prog_name,
+    prog,
+    seed_from=None,
+    submit_level=None,
 ):
     """Make sure every calculation of ``level`` is finished, or stop.
 
     ``make_tree(dir_name)`` returns a DirectoryTree that writes this level's
     inputs into ``dir_name``; ``reap_obj`` is the level's Reap object (used
     to classify each output as done / missing / failed).
+
+    ``seed_from`` names an existing Disps directory (e.g. "DispsA") whose
+    finished computations are copied into a new ``disps_name`` when their
+    inputs are identical, so only the new displacements are run.
     """
     root = Path(rootdir)
     disps = root / disps_name
@@ -130,6 +150,8 @@ def prepare_level(
             prog_name,
             disps_name,
         )
+        if seed_from:
+            _seed_from(root / seed_from, disps, prog)
     else:
         _check_matches(root, disps, disps_name, make_tree, prog)
         dirs = numbered_dirs(disps)
@@ -140,9 +162,15 @@ def prepare_level(
         return
 
     if options.cluster == "manual":
+        if level.upper() in ("A1", "A2", "A3"):
+            buff_level = "A"
+        else:
+            buff_level = level
         raise CMAWaiting(
-            _manual_message(options, level, disps, dirs, todo, failed, prog_name, prog),
-            level=level,
+            _manual_message(
+                options, buff_level, disps, dirs, todo, failed, prog_name, prog
+            ),
+            level=buff_level,
             missing=[d for d in todo if d not in failed],
             failed=failed,
         )
@@ -167,6 +195,39 @@ def prepare_level(
             )
         )
     logger.info("Level %s: all %d calculations finished.", level, len(dirs))
+
+
+def _seed_from(src, dst, prog):
+    """Copy finished computations of ``src`` into the freshly written ``dst``
+    wherever the input files are identical (same displacement, same number)."""
+    if not src.is_dir():
+        logger.info("%s not found; nothing to reuse.", src.name)
+        return
+    inp = input_name(prog)
+    reused, skipped = [], []
+    for d in numbered_dirs(src):
+        new_inp = dst / str(d) / inp
+        old_inp = src / str(d) / inp
+        if not (new_inp.exists() and old_inp.exists()):
+            continue
+        if _same_input(old_inp.read_text(), new_inp.read_text()):
+            shutil.copytree(src / str(d), dst / str(d), dirs_exist_ok=True)
+            reused.append(d)
+        else:
+            skipped.append(d)
+    logger.info(
+        "Reused %d finished calculation(s) from %s/ in %s/",
+        len(reused),
+        src.name,
+        dst.name,
+    )
+    if skipped:
+        logger.warning(
+            "%s/ directories %s have different inputs from %s/ and will be rerun.",
+            src.name,
+            _short_list(skipped),
+            dst.name,
+        )
 
 
 def _unfinished(reap_obj, disps, dirs):

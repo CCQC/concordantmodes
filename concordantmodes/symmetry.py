@@ -491,16 +491,24 @@ class Symmetry:
         sym_modes = []
         for irrep in sym_sort:
             irrep_modes = []
-            if len(np.array(irrep).shape) > 1:
-                buff_irrep = np.array(irrep).flatten()
-            else:
-                buff_irrep = irrep
+            irr_shape = np.array(irrep).shape
+            buff_irrep = irrep
+
             for i in range(len(ref_TED_b.T)):
                 Sum = 0
-                for j in buff_irrep:
-                    Sum += ref_TED_b.T[i, j]
+                if len(irr_shape) > 1:
+                    for sub_irr in buff_irrep:
+                        for j in sub_irr:
+                            Sum += ref_TED_b.T[i, j]
+                else:
+                    for j in buff_irrep:
+                        Sum += ref_TED_b.T[i, j]
                 if Sum > percent_tol:
                     irrep_modes.append(i)
+
+            if len(irr_shape) > 1:
+                irrep_modes = np.reshape(irrep_modes, irr_shape).tolist()
+
             if len(irrep_modes) != len(buff_irrep):
                 raise CMAError(
                     "The irrep symmetry sorter could not assign the level-B modes of one "
@@ -514,10 +522,17 @@ class Symmetry:
         sym_freqs = copy.deepcopy(sym_modes)
         del_list = []
         for i in range(len(sym_modes)):
-            if len(sym_modes[i]) > 0:
-                for j in range(len(sym_modes[i])):
-                    index = sym_modes[i][j]
-                    sym_freqs[i][j] = freqs[index].copy()
+            s_i = sym_modes[i]
+            if len(s_i) > 0:
+                if len(np.array(s_i).shape) > 1:
+                    for sub_irr in range(len(s_i)):
+                        for j in range(len(s_i[sub_irr])):
+                            index = s_i[sub_irr][j]
+                            sym_freqs[i][sub_irr][j] = freqs[index].copy()
+                else:
+                    for j in range(len(s_i)):
+                        index = sym_modes[i][j]
+                        sym_freqs[i][j] = freqs[index].copy()
                 sym_freqs[i].reverse()
             else:
                 pass
@@ -525,7 +540,14 @@ class Symmetry:
         if len(del_list):
             for i in del_list:
                 debug_print(logger, freqs[sym_modes[i][0]])
-        flat_sym_freqs = [x for xs in sym_freqs for x in xs]
-        flat_sym_freqs = np.array(flat_sym_freqs)
+        # print(sym_freqs)
+        flat_sym_freqs = np.array(list(self.recursive_flatten(sym_freqs)))
 
-        return sym_modes, flat_sym_freqs
+        return sym_modes, sym_freqs, flat_sym_freqs
+
+    def recursive_flatten(self, x):
+        if isinstance(x, (list, tuple, np.ndarray)):
+            for item in x:
+                yield from self.recursive_flatten(item)
+        else:
+            yield x

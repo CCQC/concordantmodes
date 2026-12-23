@@ -68,7 +68,10 @@ Gradients
 MOLDEN
 ------
 
-``MOLDEN`` contains the level-A geometry (``[ATOMS] AU``), the final
+``MOLDEN`` contains the level-A geometry (``[ATOMS] AU``), the CMA-0
 frequencies (``[FREQ]``), the geometry again (``[FR-COORD]``) and one
 displacement vector per mode (``[FR-NORM-COORD]``), and can be opened in
-Molden, Jmol, Avogadro and similar viewers to animate the modes.
+Molden, Jmol, Avogadro and similar viewers to animate the modes. With
+``off_diag = 1``, ``2`` or ``3`` a second file, ``MOLDEN_CMA1``,
+``MOLDEN_CMA2`` or ``MOLDEN_CMA3``, is written in the same format with the
+CMA-1/2/3 frequencies.

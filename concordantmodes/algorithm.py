@@ -122,13 +122,14 @@ class Algorithm:
         Results are stored in the instance attributes ``indices`` and
         ``indices_by_irrep``.
         """
+        level_logic = self.cma_level in ("A", "A1", "A2", "A3")
         if self.options.molsym_symmetry:
-            if self.cma_level == "A" or self.options.deriv_level_b:
+            if level_logic or self.options.deriv_level_b:
                 self.loop_symmetry_diagonal()
             else:
                 self.loop_symmetry()
         else:
-            if self.cma_level == "A" or self.options.deriv_level_b:
+            if level_logic or self.options.deriv_level_b:
                 self.loop_diagonal()
             else:
                 self.loop()
