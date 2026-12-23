@@ -486,6 +486,7 @@ class Zmat:
         self.torsion_variables = []
         self.oop_indices = np.array([], dtype=object)
         self.oop_variables = []
+        self.buff_lin_indices = np.array([], dtype=object)
         self.lin_indices = np.array([], dtype=object)
         self.lin_variables = []
         self.linx_indices = np.array([], dtype=object)
@@ -744,7 +745,7 @@ class Zmat:
         # calculate the initial variable values from the cartesian
         # coordinates.
         indices = []
-        transdisp = TransfDisp(
+        transfdisp = TransfDisp(
             None, self, 1, False, np.array([]), self.options, indices, None
         )
         I = np.eye(
@@ -757,8 +758,8 @@ class Zmat:
             + len(self.linx_indices)
             + len(self.liny_indices)
         )
-        self.variables1 = transdisp.int_c(self.cartesians_b, I, I)
-        self.variables2 = transdisp.int_c(self.cartesians_a, I, I)
+        self.variables1 = transfdisp.int_c(self.cartesians_b, I, I)
+        self.variables2 = transfdisp.int_c(self.cartesians_a, I, I)
 
         for i in range(
             +len(self.angle_indices)
@@ -1023,7 +1024,7 @@ class Zmat:
         if self.options.covalent_radii:
             c_r = CovalentRadii()
             indices = []
-            transdisp_inter = TransfDisp(
+            transfdisp_inter = TransfDisp(
                 None,
                 self,
                 1,
@@ -1039,7 +1040,7 @@ class Zmat:
             adj_mat = np.zeros((N, N))
             for i in range(len(self.cartesians_b)):
                 for j in range(i):
-                    inter_atomic_len[j, i] = transdisp_inter.calc_bond(
+                    inter_atomic_len[j, i] = transfdisp_inter.calc_bond(
                         self.cartesians_b[i], self.cartesians_b[j]
                     )
                     if inter_atomic_len[j, i] < self.options.bond_threshold * (
@@ -1075,6 +1076,16 @@ class Zmat:
                     self.bond_variables.append("R" + str(bond_count))
 
     def _build_angles(self):
+        indices = []
+        transfdisp_inter = TransfDisp(
+            None,
+            self,
+            1,
+            False,
+            np.array([]),
+            self.options,
+            indices,
+        )
         ang_count = 0
         for i in range(len(self.bond_indices)):
             for j in range(len(self.bond_indices) - i - 1):
@@ -1083,12 +1094,30 @@ class Zmat:
                 c = np.setdiff1d(self.bond_indices[i + j + 1], self.bond_indices[i])
                 if len(a) and len(b) and len(c):
                     d = np.array([a[0], b[0], c[0]])
-                    self.angle_indices = np.append(self.angle_indices, 0)
-                    self.angle_indices[-1] = np.array(d, dtype=object)
-                    ang_count += 1
-                    self.angle_variables.append("A" + str(ang_count))
+                    angle = transfdisp_inter.calc_angle(
+                        self.cartesians_b[int(a[0])-1], self.cartesians_b[int(b[0])-1], self.cartesians_b[int(c[0])-1]
+                    )
+                    # Same angle tolerance for linear bends as optking (~175 degrees)
+                    if angle > 3.05:
+                        self.buff_lin_indices = np.append(self.buff_lin_indices, 0)
+                        self.buff_lin_indices[-1] = np.array(d, dtype=object)
+                    else:
+                        self.angle_indices = np.append(self.angle_indices, 0)
+                        self.angle_indices[-1] = np.array(d, dtype=object)
+                        ang_count += 1
+                        self.angle_variables.append("A" + str(ang_count))
 
     def _build_four_center(self):
+        indices = []
+        transfdisp_inter = TransfDisp(
+            None,
+            self,
+            1,
+            False,
+            np.array([]),
+            self.options,
+            indices,
+        )
         for i in range(len(self.angle_indices)):
             for j in range(len(self.bond_indices)):
                 a = np.setdiff1d(self.angle_indices[i], self.bond_indices[j])
@@ -1130,14 +1159,63 @@ class Zmat:
                         cont_bool = self.np_contains(
                             self.torsion_indices, tor, tor=True
                         )
-                        if not cont_bool:
+                        angle_1 = transfdisp_inter.calc_angle(
+                            self.cartesians_b[int(tor[0])-1], self.cartesians_b[int(tor[1])-1], self.cartesians_b[int(tor[2])-1]
+                        )
+                        angle_2 = transfdisp_inter.calc_angle(
+                            self.cartesians_b[int(tor[1])-1], self.cartesians_b[int(tor[2])-1], self.cartesians_b[int(tor[3])-1]
+                        )
+                        lin_bool = angle_1 > 3.05 or angle_2 > 3.05
+                        if not cont_bool and not lin_bool:
                             self.torsion_indices = np.append(self.torsion_indices, 0)
                             self.torsion_indices[-1] = np.array(tor, dtype=object)
+
+
+        for i in range(len(self.buff_lin_indices)):
+            for j in range(len(self.bond_indices)):
+                a = np.setdiff1d(self.buff_lin_indices[i], self.bond_indices[j])
+                b = np.intersect1d(self.buff_lin_indices[i], self.bond_indices[j])
+                c = np.setdiff1d(self.bond_indices[j], self.buff_lin_indices[i])
+                if len(c) == 1:
+                    d = np.where(self.bond_indices[j] == c)[0][0]
+                    f = 1 - d
+                    g = self.bond_indices[j][f]
+                    h = np.where(self.buff_lin_indices[i] == g)[0][0]
+                    if h == 2:
+                        linx = np.append(
+                            self.buff_lin_indices[i].copy(),
+                            self.bond_indices[j][d],
+                        )
+                        linx = np.flip(linx)
+                    elif h == 0:
+                        linx = np.append(
+                            self.bond_indices[j][d],
+                            self.buff_lin_indices[i].copy(),
+                        )
+                    else:
+                        continue
+                    cont_bool = self.np_contains(
+                        self.linx_indices, linx, tor=False
+                    )
+                    angle = transfdisp_inter.calc_angle(
+                        self.cartesians_b[int(linx[0])-1], self.cartesians_b[int(linx[1])-1], self.cartesians_b[int(linx[2])-1]
+                    )
+                    lin_bool = angle > 3.05
+                    if not cont_bool and not lin_bool:
+                        self.linx_indices = np.append(self.linx_indices, 0)
+                        self.liny_indices = np.append(self.liny_indices, 0)
+                        self.linx_indices[-1] = np.array(linx, dtype=object)
+                        # Use the same indices as linx for liny
+                        self.liny_indices[-1] = np.array(linx, dtype=object)
 
         for i in range(len(self.torsion_indices)):
             self.torsion_variables.append("D" + str(i + 1))
         for i in range(len(self.oop_indices)):
             self.oop_variables.append("O" + str(i + 1))
+        for i in range(len(self.linx_indices)):
+            self.linx_variables.append("Lx" + str(i + 1))
+        for i in range(len(self.liny_indices)):
+            self.liny_variables.append("Ly" + str(i + 1))
 
     def _generate_topology(self):
         X_len_walks_dict = {}
