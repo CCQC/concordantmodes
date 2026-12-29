@@ -58,3 +58,35 @@ representation (here :math:`A'` and :math:`A''` of :math:`C_s` methanol):
 With ``man_proj = True`` CMA uses ``Proj`` instead of building its own
 coordinates, and with ``sym_sort`` it only computes force constants between
 coordinates of the same irreducible representation.
+
+Checking a hand-built projection matrix
+---------------------------------------
+
+Hand-built coordinates are easy to get subtly wrong. With ``check_proj``
+(MolSym needed) CMA checks ``Proj`` against the symmetry operations of the
+molecule before anything is computed, also together with ``geom_check``:
+
+* every ``sym_sort`` block must be closed under the symmetry operations and
+  hold a single irreducible representation (without ``sym_sort``, every
+  column must belong to a single irrep, and the blocks are found for you);
+* for a degenerate irrep, each set of partner functions (consecutive groups
+  of *d* columns in a flat block, or a nested block
+  ``[[x1, x2, ...], [y1, y2, ...]]``) must transform as one copy of the irrep;
+* the partner sets must be *aligned*: all of them must transform with the
+  same matrices, MolSym's irrep matrices (for pairs of complex-conjugate
+  irreps, as in :math:`C_3` or :math:`C_{3h}`, those of the first set). Only
+  then do F and G have the same block for each partner and no coupling
+  between partners.
+
+``check_proj = "check"`` stops with a message that lists each misaligned set
+and the rotation that fixes it; ``check_proj = "align"`` applies those
+rotations (within each set, so every block spans the same space) and runs
+with the aligned coordinates. The same check is available from Python as
+``Symmetry.check_proj(proj, sym_sort, align=...)``.
+
+The benzene natural internal coordinates of
+``examples/5_benzene/molpro/CMA3A/NICs`` are symmetry adapted, but several
+of their :math:`E` pairs are rotated by 30 or 90 degrees with respect to the
+others; ``check_proj = "align"`` puts them in line. See
+:doc:`../user_guide/degenerate_coordinates` for the convention and how to
+write coordinates that follow it.

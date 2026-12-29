@@ -177,6 +177,10 @@ class ConcordantModes:
         # Parse the output to get all pertinent ZMAT info
         self.zmat_obj = Zmat(self.options)
         self.zmat_obj.run()
+        # Checked before anything is computed (also with geom_check), so a
+        # hand-built proj can be validated without running a calculation.
+        if self.options.check_proj != "off":
+            self._check_proj()
         if self.options.geom_check:
             raise CMAWaiting(
                 "geom_check is set: the zmat file was read (details above). Remove "
@@ -605,6 +609,25 @@ class ConcordantModes:
                 self.options.log_file or "(disabled)",
             ),
         )
+
+    def _check_proj(self):
+        """check_proj = 'check' or 'align': validate the user's proj against
+        the molecular symmetry (see Symmetry.check_proj); with 'align' the
+        misaligned partner functions are rotated and the result is used."""
+        mode = self.options.check_proj
+        if not self.options.man_proj or not np.size(self.proj):
+            raise CMAError(
+                "check_proj = '{}' checks a user-supplied projection matrix: set "
+                "man_proj = True and pass it as ConcordantModes(options, proj=...), "
+                "or set check_proj = 'off'.".format(mode)
+            )
+        symm = Symmetry(self.zmat_obj, self.options, self.proj)
+        result = symm.check_proj(
+            self.proj,
+            self.sym_sort if len(self.sym_sort) else None,
+            align=(mode == "align"),
+        )
+        self.proj = result.proj
 
     def _print_cma_results(self, b_GF, gf, label, ref_label, ref_freq):
         """Print the TED, ZPVE and the frequency shift from ``ref_freq`` (the

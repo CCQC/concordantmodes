@@ -179,6 +179,7 @@ _SPECS = [
     OptionSpec("partner_functions", True, G_SYM, "Keep both partner functions of degenerate irreps.", types=B),
     OptionSpec("exploit_pm_symm", False, G_SYM, "Skip minus displacements that are symmetry-equivalent to plus displacements.", types=B),
     OptionSpec("only_TSIR", False, G_SYM, "Only displace along totally symmetric coordinates.", types=B),
+    OptionSpec("check_proj", "off", G_SYM, "With a user-supplied proj (man_proj): 'check' stops unless every sym_sort block (or, without sym_sort, every column) is symmetry adapted and the partner functions of degenerate irreps are aligned; 'align' also rotates misaligned partners into alignment; 'off' skips the check. Needs MolSym.", choices=("off", "check", "align")),
     # --- Output and analysis -------------------------------------------------
     OptionSpec("verbosity", "normal", G_OUT, "'quiet' (warnings only), 'normal' (progress and results) or 'debug' (all intermediate output).", choices=("quiet", "normal", "debug")),
     OptionSpec("log_file", "cma.log", G_OUT, "File receiving the full debug-level log of each run; '' to disable.", types=S),
