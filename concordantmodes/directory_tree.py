@@ -222,7 +222,7 @@ class DirectoryTree:
             "Writing level-%s inputs into %s", self.cma_level, root / self.dir_name
         )
         data = self.template.read_text().splitlines(keepends=True)
-        n_atoms = len(self.zmat.atom_list)
+        n_atoms = self.zmat.n_real
         self.marker_line = self._find_marker(data)
 
         if self.cma_level.upper() in ("A1", "A2", "A3"):

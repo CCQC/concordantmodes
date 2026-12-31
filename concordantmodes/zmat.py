@@ -3,6 +3,7 @@ import os
 import shutil
 import re
 import collections
+from numpy import linalg as LA
 from . import masses
 from qcelemental.covalent_radii import CovalentRadii
 from concordantmodes.int2cart import Int2Cart
@@ -284,6 +285,9 @@ class Zmat:
                 self.cartesians_b.append(temp[0])
                 self.atom_list.append(atom[0].upper())
         self.cartesians_b = np.array(self.cartesians_b).astype(float)
+        # Atoms read from the input. Linear-bend dummy atoms are appended
+        # after these and are never sent to the QC program.
+        self.n_real = len(self.atom_list)
 
         # The masses are assigned to the respective atom from the masses.py file
         self.masses = [masses.get_mass(label) for label in self.atom_list]
@@ -1176,7 +1180,11 @@ class Zmat:
                             self.torsion_indices = np.append(self.torsion_indices, 0)
                             self.torsion_indices[-1] = np.array(tor, dtype=object)
 
+        # Linear triples that receive no LinX/LinY pair are collected here
+        # and described with dummy-atom Lin coordinates afterwards.
+        uncovered = []
         for i in range(len(self.buff_lin_indices)):
+            covered = False
             for j in range(len(self.bond_indices)):
                 a = np.setdiff1d(self.buff_lin_indices[i], self.bond_indices[j])
                 b = np.intersect1d(self.buff_lin_indices[i], self.bond_indices[j])
@@ -1212,6 +1220,41 @@ class Zmat:
                         self.linx_indices[-1] = np.array(linx, dtype=object)
                         # Use the same indices as linx for liny
                         self.liny_indices[-1] = np.array(linx, dtype=object)
+                        covered = True
+            if not covered:
+                uncovered.append(self.buff_lin_indices[i])
+
+        for lins in uncovered:
+            v = int(lins[1]) - 1
+            # Build the dummy frame from geometry b.
+            carts_b = [self.cartesians_b[int(l) - 1] for l in lins]
+            ux_b, uy_b = self._generate_lin_bend_dummies(lins, carts_b)
+            # Carry b's frame over to geometry a so L1/L2 describe the same
+            # bend in both geometries.
+            carts_a = [self.cartesians_a[int(l) - 1] for l in lins]
+            e_a = (carts_a[1] - carts_a[0]) / LA.norm(carts_a[1] - carts_a[0])
+            uy_a = uy_b - np.dot(uy_b, e_a) * e_a
+            uy_a /= LA.norm(uy_a)
+            ux_a = np.cross(uy_a, e_a)
+            # Dummy directions -uy and ux: L1 grows along +ux, L2 along +uy.
+            for d_b, d_a in ((-uy_b, -uy_a), (ux_b, ux_a)):
+                self.cartesians_b = np.vstack(
+                    [self.cartesians_b, self.cartesians_b[v] + d_b]
+                )
+                self.cartesians_a = np.vstack(
+                    [self.cartesians_a, self.cartesians_a[v] + d_a]
+                )
+                self.atom_list.append("X")
+                self.masses.append(0.0)
+                x = str(len(self.atom_list))
+                self.lin_indices = np.append(self.lin_indices, 0)
+                self.lin_indices[-1] = np.array(
+                    [lins[0], lins[1], lins[2], x], dtype=object
+                )
+        if len(uncovered):
+            self.mass_weight = np.diag(np.array(self.masses).repeat(3))
+        for i in range(len(self.lin_indices)):
+            self.lin_variables.append("L" + str(i + 1))
 
         for i in range(len(self.torsion_indices)):
             self.torsion_variables.append("D" + str(i + 1))
@@ -1332,3 +1375,32 @@ class Zmat:
 
     def _find_cycles(self):
         pass
+    
+    def _generate_lin_bend_dummies(self, lin_indices, lin_carts):
+        xyz = np.eye(3)
+        e21 = (lin_carts[1] - lin_carts[0]) / LA.norm(lin_carts[1] - lin_carts[0])
+        u_dot = []
+        for u_i in xyz:
+            u_dot.append(np.abs(np.dot(u_i,e21)))
+
+        ind = np.argmin(u_dot)
+        
+        uy = np.cross(xyz[ind],e21)
+        uy /= LA.norm(uy)
+        ux = np.cross(uy,e21)
+
+        return ux, uy
+
+    def strip_x(self, arr):
+        """Drop the dummy-atom entries from a Cartesian vector or Hessian."""
+        arr = np.asarray(arr)
+        n = 3 * self.n_real
+        return arr[(slice(0, n),) * arr.ndim]
+
+    def pad_x(self, arr):
+        """Add zero dummy-atom entries to a Cartesian vector or Hessian."""
+        arr = np.asarray(arr)
+        n_pad = 3 * (len(self.atom_list) - self.n_real)
+        return np.pad(arr, [(0, n_pad)] * arr.ndim)
+
+

@@ -462,11 +462,11 @@ class Reap:
         for i in range(len(self.indices)):
             svec.run(self.disp.p_disp[i], False)
             A = pinv(svec.B) @ self.proj
-            p_grad_buff.append((self.p_grad_array[i].T @ A).T)
+            p_grad_buff.append((self.zmat.pad_x(self.p_grad_array[i]).T @ A).T)
 
             svec.run(self.disp.m_disp[i], False)
             A = pinv(svec.B) @ self.proj
-            m_grad_buff.append((self.m_grad_array[i].T @ A).T)
+            m_grad_buff.append((self.zmat.pad_x(self.m_grad_array[i]).T @ A).T)
 
         self.p_grad_array = np.array(p_grad_buff)
         self.m_grad_array = np.array(m_grad_buff)

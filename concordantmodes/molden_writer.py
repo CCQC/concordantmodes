@@ -120,7 +120,7 @@ class MoldenWriter:
         for i in self.zmat.atom_list:
             atom_num = np.append(atom_num, int(qcel.periodictable.to_atomic_number(i)))
 
-        for i in range(len(self.zmat.cartesians_a)):
+        for i in range(self.zmat.n_real):
             geometry += "{:2<}{:>9}{:>5}{:-20.10f}{:-20.10f}{:-20.10f}\n".format(
                 self.zmat.atom_list[i],
                 str(i + 1),
@@ -136,7 +136,7 @@ class MoldenWriter:
 
         fr_geom = ""
 
-        for i in range(len(self.zmat.cartesians_a)):
+        for i in range(self.zmat.n_real):
             fr_geom += "{:<5}{:-20.10f}{:-20.10f}{:-20.10f}\n".format(
                 self.zmat.atom_list[i],
                 self.zmat.cartesians_a[i][0],
@@ -149,7 +149,7 @@ class MoldenWriter:
             normal_modes += "  vibration{:>23}\n".format(str(i + 1))
             disp = self.disps.p_disp[i, i] - self.zmat.cartesians_a
             disp *= 30
-            for j in range(len(disp)):
+            for j in range(self.zmat.n_real):
                 normal_modes += "{:-20.10f}{:-20.10f}{:-20.10f}\n".format(
                     disp[j][0], disp[j][1], disp[j][2]
                 )

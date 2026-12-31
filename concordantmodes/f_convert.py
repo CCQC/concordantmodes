@@ -234,9 +234,15 @@ class FcConv:
             self.F += V2
 
             if self.print_f:
-                self.print_const(grad=grad)
+                self.print_const(grad=grad, cartesian=True)
 
-    def print_const(self, fc_name="fc_cart_a.dat", grad=np.array([]), grad_name=None):
+    def print_const(
+        self,
+        fc_name="fc_cart_a.dat",
+        grad=np.array([]),
+        grad_name=None,
+        cartesian=False,
+    ):
         """
         Write transformed force constants and gradients to disk.
 
@@ -252,15 +258,25 @@ class FcConv:
         grad : ndarray, optional
             Gradient vector to be written alongside the force constants.
 
+        cartesian : bool, optional
+            ``F`` and ``grad`` are Cartesian: linear-bend dummy atoms are
+            left out of the file.
+
         Returns
         -------
         None
         """
-        self.N = len(self.F)
+        F = self.F
+        n_atoms = len(self.zmat.atom_list)
+        if cartesian:
+            F = self.zmat.strip_x(F)
+            grad = self.zmat.strip_x(grad)
+            n_atoms = self.zmat.n_real
+        self.N = len(F)
         fc_output = ""
-        fc_output += "{:5d}{:5d}\n".format(len(self.zmat.atom_list), self.N)
+        fc_output += "{:5d}{:5d}\n".format(n_atoms, self.N)
         debug_print(logger, "print_const has run")
-        self.F_print = self.F.copy()
+        self.F_print = F.copy()
         self.F_print = self.F_print.flatten()
         for i in range(len(self.F_print) // 3):
             fc_output += "{:20.10f}".format(self.F_print[3 * i])

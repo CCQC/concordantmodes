@@ -590,9 +590,10 @@ class ConcordantModes:
         cart_conv.print_const(
             fc_name=cart_fc_name,
             grad=self.grad_cart if self.options.second_order else np.array([]),
+            cartesian=True,
         )
 
-        self.F_cart = cart_conv.F
+        self.F_cart = self.zmat_obj.strip_x(cart_conv.F)
 
         t2 = time.time()
         info_print(
@@ -802,7 +803,7 @@ class ConcordantModes:
         cart_fc = False
         if coord_type.lower() == "cartesian":
             self.options.cart_fc_b = True
-            num_deg_free = len(ref_carts.flatten())
+            num_deg_free = 3 * zmat.n_real
             cart_fc = True
             suff = "cart_"
         elif coord_type.lower() == "internal":
@@ -827,7 +828,7 @@ class ConcordantModes:
                 grad = fc_files.read_vector(grad_path)
             if is_cart:
                 f_conv_obj = FcConv(
-                    f_read_obj.fc_mat,
+                    zmat.pad_x(f_read_obj.fc_mat),
                     self.s_vec,
                     zmat,
                     "internal",
@@ -838,8 +839,8 @@ class ConcordantModes:
                 if self.options.second_order and grad_path:
                     g_read_obj = GrRead(grad_path)
                     # Need to pass in general carts here.
-                    g_read_obj.run(ref_carts)
-                    f_conv_obj.run(grad=g_read_obj.cart_grad)
+                    g_read_obj.run(ref_carts[: zmat.n_real])
+                    f_conv_obj.run(grad=zmat.pad_x(g_read_obj.cart_grad))
                     grad = f_conv_obj.grad
                 else:
                     f_conv_obj.run()
@@ -999,7 +1000,7 @@ class ConcordantModes:
             fc.run()
 
             f_conv_obj = FcConv(
-                fc.FC,
+                zmat.pad_x(fc.FC) if is_cart else fc.FC,
                 self.s_vec,
                 zmat,
                 "internal",
@@ -1012,7 +1013,8 @@ class ConcordantModes:
                 f_conv_obj.print_const(
                     fc_name=fc_files.output_path(
                         rootdir, fc_files.fc_name(cma_level, True)
-                    )
+                    ),
+                    cartesian=True,
                 )
                 fc_files.write_vector(
                     fc_files.output_path(
@@ -1021,7 +1023,7 @@ class ConcordantModes:
                     fc.gradient,
                 )
 
-                f_conv_obj.run(grad=fc.gradient)
+                f_conv_obj.run(grad=zmat.pad_x(fc.gradient))
                 fc.FC = f_conv_obj.F
             elif not is_cart:
                 f_conv_obj.print_const(
