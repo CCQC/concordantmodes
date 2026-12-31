@@ -1375,19 +1375,19 @@ class Zmat:
 
     def _find_cycles(self):
         pass
-    
+
     def _generate_lin_bend_dummies(self, lin_indices, lin_carts):
         xyz = np.eye(3)
         e21 = (lin_carts[1] - lin_carts[0]) / LA.norm(lin_carts[1] - lin_carts[0])
         u_dot = []
         for u_i in xyz:
-            u_dot.append(np.abs(np.dot(u_i,e21)))
+            u_dot.append(np.abs(np.dot(u_i, e21)))
 
         ind = np.argmin(u_dot)
-        
-        uy = np.cross(xyz[ind],e21)
+
+        uy = np.cross(xyz[ind], e21)
         uy /= LA.norm(uy)
-        ux = np.cross(uy,e21)
+        ux = np.cross(uy, e21)
 
         return ux, uy
 
@@ -1402,5 +1402,3 @@ class Zmat:
         arr = np.asarray(arr)
         n_pad = 3 * (len(self.atom_list) - self.n_real)
         return np.pad(arr, [(0, n_pad)] * arr.ndim)
-
-

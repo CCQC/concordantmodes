@@ -1042,7 +1042,7 @@ class Symmetry:
 
             if len(irr_shape) > 1:
                 irrep_modes = np.reshape(irrep_modes, irr_shape).tolist()
-            
+
             sym_modes.append(irrep_modes)
 
         sym_freqs = copy.deepcopy(sym_modes)
