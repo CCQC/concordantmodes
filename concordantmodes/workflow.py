@@ -162,15 +162,9 @@ def prepare_level(
         return
 
     if options.cluster == "manual":
-        if level.upper() in ("A1", "A2", "A3"):
-            buff_level = "A"
-        else:
-            buff_level = level
         raise CMAWaiting(
-            _manual_message(
-                options, buff_level, disps, dirs, todo, failed, prog_name, prog
-            ),
-            level=buff_level,
+            _manual_message(options, level, disps, dirs, todo, failed, prog_name, prog),
+            level=level,
             missing=[d for d in todo if d not in failed],
             failed=failed,
         )
