@@ -1031,9 +1031,6 @@ class Symmetry:
                 if Sum > percent_tol:
                     irrep_modes.append(i)
 
-            if len(irr_shape) > 1:
-                irrep_modes = np.reshape(irrep_modes, irr_shape).tolist()
-
             if len(irrep_modes) != len(buff_irrep):
                 raise CMAError(
                     "The irrep symmetry sorter could not assign the level-B modes of one "
@@ -1042,6 +1039,10 @@ class Symmetry:
                         len(irrep_modes), percent_tol, len(buff_irrep)
                     )
                 )
+
+            if len(irr_shape) > 1:
+                irrep_modes = np.reshape(irrep_modes, irr_shape).tolist()
+            
             sym_modes.append(irrep_modes)
 
         sym_freqs = copy.deepcopy(sym_modes)
