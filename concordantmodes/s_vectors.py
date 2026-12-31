@@ -316,14 +316,15 @@ class SVectors:
         e1 = (x1 - x2) / self._rnorm(x1 - x2)
         e3 = (x3 - x2) / self._rnorm(x3 - x2)
         e4 = (x4 - x2) / self._rnorm(x4 - x2)
-        phi = np.arccos(self._rdot(e3, e4))
-        return np.arcsin(self._rdot(np.cross(e3, e4) / np.sin(phi), e1))
+        phi = np.arccos(np.clip(self._rdot(e3, e4), -1.0, 1.0))
+        s = self._rdot(np.cross(e3, e4) / np.sin(phi), e1)
+        return np.arcsin(np.clip(s, -1.0, 1.0))
 
     def _calc_Lin_v(self, x1, x2, x3, x4):
         e1 = (x1 - x2) / self._rnorm(x1 - x2)
         e3 = (x3 - x2) / self._rnorm(x3 - x2)
         e4 = (x4 - x2) / self._rnorm(x4 - x2)
-        return np.arcsin(self._rdot(e4, np.cross(e3, e1)))
+        return np.arcsin(np.clip(self._rdot(e4, np.cross(e3, e1)), -1.0, 1.0))
 
     def _calc_alpha_x_v(self, e_1, e_2, e_3):
         theta_1 = self._phi(e_1, -e_2)
@@ -699,15 +700,16 @@ class SVectors:
         e1 = (x1 - x2) / LA.norm(x1 - x2)
         e3 = (x3 - x2) / LA.norm(x3 - x2)
         e4 = (x4 - x2) / LA.norm(x4 - x2)
-        phi = np.arccos(np.dot(e3, e4))
-        theta = np.arcsin(np.dot(np.cross(e3, e4) / np.sin(phi), e1))
+        phi = np.arccos(np.clip(np.dot(e3, e4), -1.0, 1.0))
+        s = np.dot(np.cross(e3, e4) / np.sin(phi), e1)
+        theta = np.arcsin(np.clip(s, -1.0, 1.0))
         return theta
 
     def calc_Lin(self, x1, x2, x3, x4):
         e1 = (x1 - x2) / LA.norm(x1 - x2)
         e3 = (x3 - x2) / LA.norm(x3 - x2)
         e4 = (x4 - x2) / LA.norm(x4 - x2)
-        theta = np.arcsin(np.dot(e4, np.cross(e3, e1)))
+        theta = np.arcsin(np.clip(np.dot(e4, np.cross(e3, e1)), -1.0, 1.0))
         return theta
 
     def compute_e(self, x1, x2):
@@ -721,11 +723,7 @@ class SVectors:
 
     def compute_phi(self, e_1, e_2):
         p = np.dot(e_1, e_2)
-        if p > 1:
-            p = 1
-        if p < -1:
-            p = -1
-        phi = np.arccos(p)
+        phi = np.arccos(np.clip(p, -1.0, 1.0))
         return phi
 
     def calc_alpha_x(self, e_1, e_2, e_3):

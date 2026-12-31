@@ -140,6 +140,9 @@ class DirectoryTree:
 
     INSERTION_MAP = {
         "A": "cart_insert_a",
+        "A1": "cart_insert_a",
+        "A2": "cart_insert_a",
+        "A3": "cart_insert_a",
         "B": "cart_insert_b",
         "C": "cart_insert_c",
     }
@@ -219,9 +222,14 @@ class DirectoryTree:
             "Writing level-%s inputs into %s", self.cma_level, root / self.dir_name
         )
         data = self.template.read_text().splitlines(keepends=True)
-        n_atoms = len(self.zmat.atom_list)
+        n_atoms = self.zmat.n_real
         self.marker_line = self._find_marker(data)
-        energy_pattern = self.options.regexes(self.cma_level)[0]
+
+        if self.cma_level.upper() in ("A1", "A2", "A3"):
+            level = "A"
+        else:
+            level = self.cma_level
+        energy_pattern = self.options.regexes(level)[0]
         self.append_psi4_energy = (
             self.deriv_level == 0
             and programs.needs_psi4_energy_line(self.prog_name, energy_pattern)

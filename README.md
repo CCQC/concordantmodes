@@ -13,7 +13,8 @@ Python 3.10 or newer.
 ```bash
 conda env create -f devtools/conda-envs/base.yaml   # optional: a ready environment
 conda activate concordantmodes
-pip install -e .                 # from this directory; installs the `cma` command
+pip install concordantmodes
+pip install -e .                 # optional: from this directory; installs the `cma` command
 pip install -e ".[symmetry]"     # optional: MolSym, needed only for molsym_symmetry = True
 ```
 
@@ -60,7 +61,7 @@ To skip level B (CMA-0B), put its Hessian in `force_constants/` as `fc_int_b.dat
 
 ## Output
 
-The console shows the level-B and final frequencies, the total energy distribution and the frequency shifts (`verbosity = "quiet"` or `"debug"` changes how much). The complete record is always in `cma.log`. The normal modes go to `MOLDEN` (`write_molden = false` turns it off). All force constants and gradients go in the `force_constants/` folder: the final Cartesian force constants in `fc_cart_a.dat`, and the level-B and level-A results in `fc_int_b.dat`/`.grad` and `fc_int_a.dat`/`.grad`. Later runs read these and ignore the `Disps` folders, so delete `force_constants/fc_int_a.dat` (and `.grad`) to pick up rerun level-A calculations. Files from older versions in the run directory are still found.
+The console shows the level-B and CMA-0 frequencies (and the CMA-1/2/3 ones with `off_diag`), the total energy distribution, ZPVE and the frequency shifts (level B → CMA-0, then CMA-0 → CMA-1/2/3) (`verbosity = "quiet"` or `"debug"` changes how much). The complete record is always in `cma.log`. The normal modes go to `MOLDEN`, plus `MOLDEN_CMA1`/`2`/`3` for CMA-1/2/3 (`write_molden = false` turns them off). All force constants and gradients go in the `force_constants/` folder: the final Cartesian force constants in `fc_cart_a.dat`, and the level-B and level-A results in `fc_int_b.dat`/`.grad` and `fc_int_a.dat`/`.grad`. Later runs read these and ignore the `Disps` folders, so delete `force_constants/fc_int_a.dat` (and `.grad`) to pick up rerun level-A calculations. Files from older versions in the run directory are still found.
 
 ## Documentation and examples
 

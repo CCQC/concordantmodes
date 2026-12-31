@@ -130,8 +130,12 @@ class Submit:
         if not dirs:
             return
 
+        if self.cma_level.upper() in ("A1", "A2", "A3"):
+            buff_level = "A"
+        else:
+            buff_level = self.cma_level
         script = build_job_script(
-            self.options, self.cma_level, self.prog_name, self.prog, len(all_dirs)
+            self.options, buff_level, self.prog_name, self.prog, len(all_dirs)
         )
         cluster = self.options.cluster
         logger.info(

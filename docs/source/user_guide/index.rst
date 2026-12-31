@@ -9,5 +9,6 @@ User guide
    zmat
    templates
    running
+   degenerate_coordinates
    outputs
    troubleshooting

@@ -44,7 +44,10 @@ Files
        ``second_order`` also ``fc_cart_a.grad``.
    * - ``MOLDEN``
      - Geometry, frequencies and normal modes for Molden, Jmol, Avogadro and
-       similar viewers (``write_molden = false`` turns it off).
+       similar viewers (``write_molden = false`` turns it off). This file
+       holds the CMA-0 frequencies; CMA-1/2/3 runs also write
+       ``MOLDEN_CMA1``, ``MOLDEN_CMA2`` or ``MOLDEN_CMA3`` with the
+       CMA-1/2/3 frequencies.
    * - ``cma.log``
      - Full log of every run.
 

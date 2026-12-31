@@ -138,6 +138,9 @@ class Reap:
 
     REGEX_MAP = {
         "A": ("gradient_regex_a", "energy_regex_a", "success_regex_a"),
+        "A1": ("gradient_regex_a", "energy_regex_a", "success_regex_a"),
+        "A2": ("gradient_regex_a", "energy_regex_a", "success_regex_a"),
+        "A3": ("gradient_regex_a", "energy_regex_a", "success_regex_a"),
         "B": ("gradient_regex_b", "energy_regex_b", "success_regex_b"),
         "C": ("gradient_regex_c", "energy_regex_c", "success_regex_c"),
     }
@@ -177,12 +180,17 @@ class Reap:
                 )
             )
         level = self.cma_level.lower()
-        self.program = programs.program_name(getattr(self.options, "program_" + level))
+        if self.cma_level.upper() in ("A1", "A2", "A3"):
+            self.program = programs.program_name(getattr(self.options, "program_a"))
+            buff_regex = self.options.regexes("A")
+        else:
+            self.program = programs.program_name(
+                getattr(self.options, "program_" + level)
+            )
+            buff_regex = self.options.regexes(self.cma_level)
 
         # Explicit regex options win; empty ones fall back to the program presets.
-        self.energy_regex, self.success_regex, self.gradient_regex = (
-            self.options.regexes(self.cma_level)
-        )
+        self.energy_regex, self.success_regex, self.gradient_regex = buff_regex
 
         self.energy_re = re.compile(self.energy_regex)
         self.success_re = re.compile(self.success_regex)
@@ -454,11 +462,11 @@ class Reap:
         for i in range(len(self.indices)):
             svec.run(self.disp.p_disp[i], False)
             A = pinv(svec.B) @ self.proj
-            p_grad_buff.append((self.p_grad_array[i].T @ A).T)
+            p_grad_buff.append((self.zmat.pad_x(self.p_grad_array[i]).T @ A).T)
 
             svec.run(self.disp.m_disp[i], False)
             A = pinv(svec.B) @ self.proj
-            m_grad_buff.append((self.m_grad_array[i].T @ A).T)
+            m_grad_buff.append((self.zmat.pad_x(self.m_grad_array[i]).T @ A).T)
 
         self.p_grad_array = np.array(p_grad_buff)
         self.m_grad_array = np.array(m_grad_buff)
