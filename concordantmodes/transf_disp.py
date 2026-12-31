@@ -578,7 +578,7 @@ class TransfDisp:
 
     def calc_angle(self, x1, x2, x3):
         a = np.dot(x1 - x2, x3 - x2) / (self.calc_bond(x1, x2) * self.calc_bond(x3, x2))
-        a = np.arccos(a)
+        a = np.arccos(np.clip(a, -1.0, 1.0))
         return a
 
     def calc_tors(self, x1, x2, x3, x4):
@@ -598,7 +598,7 @@ class TransfDisp:
         phi1 = self.calc_angle(x1, x2, x3)
         phi2 = self.calc_angle(x4, x3, x5)
         c = np.dot(np.cross(e1, e3), np.cross(e4, e5)) / (np.sin(phi1) * np.sin(phi2))
-        t = np.arccos(c)
+        t = np.arccos(np.clip(c, -1.0, 1.0))
 
         return t
 
@@ -617,14 +617,15 @@ class TransfDisp:
         e3 = (x3 - x2) / self.calc_bond(x3, x2)
         e4 = (x4 - x2) / self.calc_bond(x4, x2)
         phi = self.calc_angle(x3, x2, x4)
-        theta = np.arcsin(np.dot(np.cross(e3, e4) / np.sin(phi), e1))
+        s = np.dot(np.cross(e3, e4) / np.sin(phi), e1)
+        theta = np.arcsin(np.clip(s, -1.0, 1.0))
         return theta
 
     def calc_Lin(self, x1, x2, x3, x4):
         e1 = (x1 - x2) / self.calc_bond(x1, x2)
         e3 = (x3 - x2) / self.calc_bond(x3, x2)
         e4 = (x4 - x2) / self.calc_bond(x4, x2)
-        theta = np.arcsin(np.dot(e4, np.cross(e3, e1)))
+        theta = np.arcsin(np.clip(np.dot(e4, np.cross(e3, e1)), -1.0, 1.0))
         return theta
 
     def calc_Linx(self, x1, x2, x3, x4):
