@@ -34,6 +34,7 @@ class OffDiagonal:
         self.xi = None
         self.Omega = None
         self.indices = []
+        self.irreps = None
         if irreps is not None:
             self.irreps = [
                 [int(m) for m in np.asarray(ir, dtype=int).ravel()]
@@ -80,22 +81,25 @@ class OffDiagonal:
             if method == 2 and self.xi[i, j] > self.options.xi_tol:
                 pairs.append([j, i])
             elif method == 3:
+                freq_p = max(self.freqs[self.b_ind[i]], self.freqs[self.b_ind[j]])
+                freq_m = min(self.freqs[self.b_ind[i]], self.freqs[self.b_ind[j]])
                 self.Omega[i, j] = self.compute_Omega(
                     self.xi[i, j],
-                    self.freqs[self.b_ind[i]],
-                    self.freqs[self.b_ind[j]],
+                    freq_p,
+                    freq_m,
                 )
                 if self.Omega[i, j] > self.options.Omega_tol:
                     pairs.append([j, i])
 
-        validated_pairs = []
-        for irrep in self.irreps:
-            for pair in pairs:
-                if int(pair[0]) in irrep:
-                    if int(pair[1]) in irrep:
-                        validated_pairs.append([int(pair[0]), int(pair[1])])
+        if self.irreps is not None:
+            validated_pairs = []
+            for irrep in self.irreps:
+                for pair in pairs:
+                    if int(pair[0]) in irrep:
+                        if int(pair[1]) in irrep:
+                            validated_pairs.append([int(pair[0]), int(pair[1])])
 
-        pairs = validated_pairs
+            pairs = validated_pairs
         debug_print(logger, "xi:\n", self.xi)
         return pairs
 

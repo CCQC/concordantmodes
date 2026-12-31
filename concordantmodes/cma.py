@@ -249,6 +249,7 @@ class ConcordantModes:
 
         ted_b = b_GF.ted.TED
         # more sym_sort stuff
+        self.irreps_b = None
         if len(self.sym_sort):
             self.irreps_b, sym_freqs, flat_sym_freqs = self.symm_obj.mode_symmetry_sort(
                 ted_b, self.sym_sort, b_GF.freq
